@@ -1,0 +1,88 @@
+name: Release skill
+
+# Packages the bootstrap-repo skill as a zip for upload to claude.ai
+# (Settings -> Capabilities -> Skills) and publishes it as a GitHub release.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .claude/skills/bootstrap-repo/**
+      - .editorconfig
+      - .gitignore
+      - .pre-commit-config.yaml
+      - .github/workflows/release-skill.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-skill
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # full history, so the notes can list commits since the last release
+
+      - name: Package skill
+        run: |
+          # zip follows symlinks by default, so templates/ is stored as real files.
+          (cd .claude/skills && zip -r "$GITHUB_WORKSPACE/bootstrap-repo.zip" bootstrap-repo -x '*.DS_Store')
+          unzip -l bootstrap-repo.zip
+
+      - name: Check package
+        run: |
+          set -euo pipefail
+          for f in editorconfig gitignore pre-commit-config.yaml; do
+            unzip -p bootstrap-repo.zip "bootstrap-repo/templates/$f" | cmp - ".${f}"
+          done
+          # Frontmatter keys claude.ai accepts on upload.
+          keys=$(unzip -p bootstrap-repo.zip bootstrap-repo/SKILL.md \
+            | awk 'NR==1 && /^---$/ {fm=1; next} fm && /^---$/ {exit} fm && /^[A-Za-z_-]+:/ {sub(/:.*/, ""); print}')
+          for k in $keys; do
+            case "$k" in
+              name|description|license|allowed-tools|metadata|compatibility) ;;
+              *) echo "::error file=.claude/skills/bootstrap-repo/SKILL.md::frontmatter key '$k' is rejected by claude.ai"; exit 1 ;;
+            esac
+          done
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="v$(date -u +%Y.%m.%d)-${GITHUB_SHA::7}"
+          prev=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>/dev/null || true)
+
+          {
+            echo "## Install"
+            echo
+            echo "1. Download \`bootstrap-repo.zip\` below."
+            echo "2. In claude.ai, open **Settings → Capabilities → Skills** and upload it. If an older version is installed, replace it."
+            echo "3. In claude.ai or Claude Code on the web, ask Claude to \"bootstrap this repo\"."
+            echo
+            echo "## Changes"
+            echo
+            if [ -n "$prev" ] && git rev-parse -q --verify "refs/tags/$prev" >/dev/null; then
+              git log --no-merges --format='- %s (%h)' "$prev..$GITHUB_SHA"
+              echo
+              echo "**Full changelog:** $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$prev...$tag"
+            else
+              echo "First release."
+              echo
+              git log --no-merges --format='- %s (%h)' "$GITHUB_SHA"
+            fi
+          } > release-notes.md
+          cat release-notes.md
+
+          gh release create "$tag" bootstrap-repo.zip \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "bootstrap-repo skill $tag" \
+            --notes-file release-notes.md

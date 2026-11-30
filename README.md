@@ -30,6 +30,18 @@ ln -s ~/repos/bootstrap/.claude/skills/bootstrap-repo ~/.claude/skills/bootstrap
 
 Then, in the target repo, run `/bootstrap-repo`. You can also pass a path: `/bootstrap-repo ~/repos/other-project`.
 
+#### In the cloud
+
+To use the skill in claude.ai or in Claude Code on the web, download `bootstrap-repo.zip` from the [latest release](../../releases/latest). Upload it in claude.ai under **Settings → Capabilities → Skills**, then ask Claude to "bootstrap this repo".
+
+The [`Release skill`](.github/workflows/release-skill.yml) workflow publishes a new release each time a change to the skill or templates merges to `main`. To pick up the change, upload the new zip.
+
+To build the zip locally instead, run the command below. `templates/` holds symlinks to the root files, and `zip` follows them. `bootstrap-repo.zip` is ignored by git, so it never gets committed.
+
+```sh
+cd .claude/skills && zip -r ../../bootstrap-repo.zip bootstrap-repo
+```
+
 ### By hand
 
 Copy the three files into the repo, move any existing `.gitignore` entries under `# Project Files`, then:

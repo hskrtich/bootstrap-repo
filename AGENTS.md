@@ -21,6 +21,8 @@ pre-commit run --all-files  # run every hook
 
 [`.claude/skills/bootstrap-repo/`](.claude/skills/bootstrap-repo/SKILL.md) applies the templates to a target repo.
 
-- It finds the templates by path from its own folder, so keep them at the repo root.
-- To use it from any repo, symlink it: `ln -s "$PWD/.claude/skills/bootstrap-repo" ~/.claude/skills/bootstrap-repo`.
+- It reads the templates from its own `templates/` folder, which holds symlinks to the root files. The root files are the source of truth, and adopting repos pull from there. Edit the root files, never the links.
+- The skill folder must stay self-contained so that it can be zipped and uploaded to claude.ai: no paths outside its own folder except through the `templates/` links. Keep the frontmatter to keys claude.ai accepts (`name`, `description`, `license`, `allowed-tools`, `metadata`, `compatibility`).
+- To use it locally from any repo, symlink it: `ln -s "$PWD/.claude/skills/bootstrap-repo" ~/.claude/skills/bootstrap-repo`.
+- To use it in the cloud (claude.ai and Claude Code on the web), upload the zip from the latest GitHub release in claude.ai under Settings → Capabilities → Skills. `.github/workflows/release-skill.yml` builds that zip and checks it on every merge to `main` that touches the skill or templates. If you change which templates are bundled or which frontmatter keys claude.ai accepts, update the workflow's checks to match.
 - New stack support goes in `HOOKS.md` as a signal plus a hook block; hooks every repo needs go in the root `.pre-commit-config.yaml` instead.

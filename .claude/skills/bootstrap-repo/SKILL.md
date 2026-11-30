@@ -1,23 +1,29 @@
 ---
 name: bootstrap-repo
-description: Add or update a repo's .editorconfig, .gitignore, and .pre-commit-config.yaml from the bootstrap templates, merging in its existing settings, and install pre-commit as its git hook.
-disable-model-invocation: true
-argument-hint: "[path to target repo, default: current directory]"
+description: Add or update a repo's .editorconfig, .gitignore, and .pre-commit-config.yaml from the bootstrap templates, merging in its existing settings, and install pre-commit as its git hook. Use only when the user explicitly asks to bootstrap a repo or apply the bootstrap baseline (for example /bootstrap-repo).
 ---
 
-Bring a **target repo** up to the bootstrap baseline. Target = `$ARGUMENTS` if given, else the current directory.
+Bring a **target repo** up to the bootstrap baseline. The target is the path the user named (in Claude Code, `$ARGUMENTS`), else the current directory. In a cloud session with several repos checked out and none named, ask which one.
 
-The **templates** are the three files at the bootstrap repo root, three levels above this skill's folder (`.claude/skills/bootstrap-repo/`). Resolve that physically, so a symlinked install still finds them:
+The **templates** are bundled in this skill's `templates/` folder, saved without their leading dot so that they never act as config for the skill folder itself:
+
+| Template | Target file |
+| --- | --- |
+| `templates/editorconfig` | `.editorconfig` |
+| `templates/gitignore` | `.gitignore` |
+| `templates/pre-commit-config.yaml` | `.pre-commit-config.yaml` |
 
 ```sh
-BOOTSTRAP="$(cd -P "<this skill's base directory>/../../.." && pwd)"
+T="<this skill's base directory>/templates"
 ```
+
+Below, "the template" means the file in `$T`, and "copy the template" means copy it to the target under its dotted name.
 
 Every merge below has the same shape: the result is the template's layout, order, and comments, with the target's existing settings carried into it so that they **still take effect** wherever the two disagree. Record every such disagreement for the report.
 
 ## 1. Preflight
 
-Confirm the target is a git work tree (`git -C <target> rev-parse --show-toplevel`) and that `$BOOTSTRAP/.editorconfig` exists. Note uncommitted changes in the target, so your edits stay separable from them. If the target is not a git repo, ask whether to `git init` it.
+Confirm the target is a git work tree (`git -C <target> rev-parse --show-toplevel`) and that the three templates exist in `$T`. Note uncommitted changes in the target, so your edits stay separable from them. If the target is not a git repo, ask whether to `git init` it.
 
 Done when: both paths resolve and you know the target's starting `git status`.
 
@@ -71,7 +77,7 @@ Then bring every `rev`, the target's own repos included, to latest and validate:
 cd <target> && pre-commit autoupdate && pre-commit validate-config
 ```
 
-If `pre-commit` is missing, use `uvx pre-commit` in its place. A repo that `autoupdate` cannot update goes in the report with its error.
+If `pre-commit` is missing, install it with `brew install pre-commit`. Where Homebrew is unavailable (most cloud sandboxes), use `uvx pre-commit` in its place, or install it with `pip install pre-commit`. A repo that `autoupdate` cannot update goes in the report with its error. When every repo fails the same way (no network access to GitHub), keep the template's `rev`s and tell the user to run `pre-commit autoupdate` where they have network access.
 
 `autoupdate` picks the newest tag reachable from each hook repo's default branch, so it can **downgrade** a hook whose releases are tagged off that branch. gitleaks does this: it moves v8.30.1 → v8.30.0. Compare every `rev` change it prints. When the new version is lower than the old one, restore the old `rev`, re-run `validate-config`, and list it in the report.
 

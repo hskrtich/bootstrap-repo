@@ -1,6 +1,6 @@
 # Hook catalog
 
-Stack-specific hooks layered on top of the base template `.pre-commit-config.yaml`. Detect against `git ls-files --cached --others --exclude-standard`, so ignored trees (`node_modules`, `.terraform`) never count. Add a block for **every** row whose signal matches. The `rev`s here are seeds; `pre-commit autoupdate` sets the real latest.
+Stack-specific hooks layered on top of the base template `templates/pre-commit-config.yaml`. Detect against `git ls-files --cached --others --exclude-standard`, so ignored trees (`node_modules`, `.terraform`) never count. Add a block for **every** row whose signal matches. The `rev`s here are seeds; `pre-commit autoupdate` sets the real latest.
 
 **Adopt, don't impose**: linters go in whenever their signal matches; a formatter goes in only when the row says so, since it rewrites code the team already formats some other way.
 
